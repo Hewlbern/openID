@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"solid-go/internal/accesspass"
 	"solid-go/internal/agent"
 	"solid-go/internal/audit"
 	"solid-go/internal/authn"
@@ -136,6 +137,9 @@ func NewServer(opts *ServerOptions) *Server {
 	}
 	convos := conversations.New(rs, tokens, idp, opts.BaseURL)
 	convos.OnAudit = onAudit
+	passes := accesspass.New(rs, tokens, opts.BaseURL, accesspass.ChainFromEnv())
+	passes.Dev = os.Getenv("ACCESS_DEV") == "1"
+	ldp.Access = passes
 
 	site := web.New(idp, opts.BaseURL)
 
@@ -170,6 +174,7 @@ func NewServer(opts *ServerOptions) *Server {
 				"sparql":        opts.BaseURL + "/records/sparql",
 				"conversations": opts.BaseURL + "/conversations",
 				"share":         opts.BaseURL + "/share/c/",
+				"access":        opts.BaseURL + "/access/status",
 			},
 		})
 	})
@@ -182,6 +187,7 @@ func NewServer(opts *ServerOptions) *Server {
 	auditLog.Routes(root)
 	hub.Routes(root)
 	convos.Routes(root)
+	passes.Routes(root)
 	site.Routes(root)
 	root.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/" {
@@ -401,6 +407,7 @@ func corsMiddleware(next http.Handler) http.Handler {
 			strings.HasPrefix(r.URL.Path, "/records") ||
 			strings.HasPrefix(r.URL.Path, "/conversations") ||
 			strings.HasPrefix(r.URL.Path, "/share") ||
+			strings.HasPrefix(r.URL.Path, "/access") ||
 			r.URL.Path == "/health" || r.URL.Path == "/api/status") {
 			w.WriteHeader(http.StatusNoContent)
 			return

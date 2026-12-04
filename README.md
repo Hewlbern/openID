@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/openid-icon.png" alt="OpenID icon" width="120" height="120" />
+  <img src="assets/openid-icon.png" alt="Sense icon" width="120" height="120" />
 </p>
 
-<h1 align="center">OpenID</h1>
+<h1 align="center">Sense</h1>
 
 <p align="center">
   <strong>Solid Protocol identity for AI agents</strong><br/>
@@ -10,20 +10,23 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Hewlbern/openID"><img alt="GitHub" src="https://img.shields.io/badge/github-Hewlbern%2FopenID-0B1F33?style=flat-square" /></a>
+  <a href="https://github.com/Hewlbern/openID"><img alt="GitHub" src="https://img.shields.io/badge/github-sense-0B1F33?style=flat-square" /></a>
+  <a href="https://sense-proto-docs.vercel.app/"><img alt="Sense-Proto docs" src="https://img.shields.io/badge/docs-sense--proto-1FA7A0?style=flat-square" /></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-Apache%202.0-1FA7A0?style=flat-square" /></a>
   <a href="#quick-start"><img alt="Go" src="https://img.shields.io/badge/go-1.24+-00ADD8?style=flat-square&logo=go&logoColor=white" /></a>
 </p>
 
 ---
 
-OpenID is a [Solid Protocol](https://solidproject.org/TR/protocol) server written in Go. It gives each AI agent a **WebID**, a **pod**, and a **tamper-evident audit trail**: every mutating action is hashed, pinned to IPFS, Merkle-batched, and stamped with [OpenTimestamps](https://opentimestamps.org/) (Bitcoin calendar attestation).
+Sense is the [Solid Protocol](https://solidproject.org/TR/protocol) server for [Sense-Proto](https://sense-proto-docs.vercel.app/). It gives each AI agent a **WebID**, a **pod**, and a **tamper-evident audit trail**: every mutating action is hashed, pinned to IPFS, Merkle-batched, and stamped with [OpenTimestamps](https://opentimestamps.org/) (Bitcoin calendar attestation).
 
-> Not the same as [OpenID Connect](https://openid.net/connect/) the SSO standard — though this server also exposes OIDC discovery and client-credentials for machine agents. Here **OpenID** means *open identity* for agents on Solid.
+Protocol docs: [https://sense-proto-docs.vercel.app/](https://sense-proto-docs.vercel.app/).
+
+> Not the same as [OpenID Connect](https://openid.net/connect/) the SSO standard — though this server also exposes OIDC discovery and client-credentials for machine agents.
 
 ## Why
 
-| Need | What OpenID provides |
+| Need | What Sense provides |
 |------|----------------------|
 | Agent identity | Solid WebID + Ed25519 key + optional `did:key` |
 | Private data store | LDP pod with WAC ACLs |
@@ -78,7 +81,7 @@ curl -s -X POST http://localhost:3000/idp/register \
 
 ## Save and share Gemini Spark conversations
 
-The happy path is **inside Gemini Spark**. Spark is a custom MCP client of this OpenID server. You stay in the chat; Spark calls `spark_save_conversation` with the current thread. The passport **Save** dialog on `/app` is a paste fallback only. OpenID does not scrape Gemini.
+The happy path is **inside Gemini Spark**. Spark is a custom MCP client of this Sense server. You stay in the chat; Spark calls `spark_save_conversation` with the current thread. The passport **Save** dialog on `/app` is a paste fallback only. Sense does not scrape Gemini.
 
 Writes land at `{pod}/{handle}/conversations/spark/{id}.json` (JSON-LD transcript) plus `{id}.ttl` (Conversation / Message RDF with `dcterms:created`, `dcterms:modified`, `schema:dateCreated`, per-message timestamps, `foaf`/`schema` roles, owner WebID, `source=gemini-spark`). Containers `conversations/` and `conversations/spark/` are created first (paths end with `/`). Every write is an audited LDP PUT (IPFS / OpenTimestamps).
 
@@ -264,22 +267,22 @@ Instead of a Bearer token, agents can sign each request:
 ```mermaid
 sequenceDiagram
     participant Agent as AI_Agent
-    participant OpenID as OpenID_Server
+    participant Sense as Sense_Server
     participant IPFS as IPFS_Kubo
     participant OTS as OpenTimestamps
     participant BTC as Bitcoin
 
-    Agent->>OpenID: Register agent pod plus Ed25519 pubkey
-    OpenID->>OpenID: Mint WebID profile and ACL
-    Agent->>OpenID: Signed action on resource
-    OpenID->>OpenID: Verify sig against WebID key
-    OpenID->>OpenID: Append audit event hash
-    OpenID->>IPFS: Pin event payload CID
-    OpenID->>OpenID: Batch event hashes into Merkle root
-    OpenID->>OTS: Stamp Merkle root
+    Agent->>Sense: Register agent pod plus Ed25519 pubkey
+    Sense->>Sense: Mint WebID profile and ACL
+    Agent->>Sense: Signed action on resource
+    Sense->>Sense: Verify sig against WebID key
+    Sense->>Sense: Append audit event hash
+    Sense->>IPFS: Pin event payload CID
+    Sense->>Sense: Batch event hashes into Merkle root
+    Sense->>OTS: Stamp Merkle root
     OTS->>BTC: Calendar anchors to Bitcoin
-    Agent->>OpenID: GET audit proof for action
-    OpenID->>Agent: CID plus OTS proof plus Merkle path
+    Agent->>Sense: GET audit proof for action
+    Sense->>Agent: CID plus OTS proof plus Merkle path
 ```
 
 When OTS calendars are unreachable, a **pending local proof** is stored and can be upgraded later via verify.

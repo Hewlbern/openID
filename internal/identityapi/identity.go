@@ -260,6 +260,7 @@ var reservedHandles = map[string]bool{
 	"api": true, "admin": true, "www": true, "well-known": true,
 	"welcome": true, "dashboard": true, "login": true, "mcp": true, "records": true,
 	"share": true, "conversations": true, "reset": true, "password": true,
+	"access": true,
 }
 
 func (s *Service) handleAvailability(w http.ResponseWriter, handle string) {

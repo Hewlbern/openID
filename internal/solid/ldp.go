@@ -22,6 +22,13 @@ type AuditHook func(ctx context.Context, agentWebID, method, path string, body [
 // NotifyHook is called after resource changes.
 type NotifyHook func(path, activity string)
 
+// ReadGate decides whether a resource is sold as an access NFT.
+// gated is false when the path has no price. allow is true for the owner
+// and for a caller whose linked wallet holds the NFT.
+type ReadGate interface {
+	DecideRead(ctx context.Context, path, agent string) (gated, allow bool, status int, body []byte, err error)
+}
+
 // LDPHandler serves Solid LDP HTTP operations.
 type LDPHandler struct {
 	Store    *resourcestore.Store
@@ -31,6 +38,7 @@ type LDPHandler struct {
 	Logger   logging.Logger
 	OnAudit  AuditHook
 	OnNotify NotifyHook
+	Access   ReadGate
 }
 
 func (h *LDPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -133,9 +141,31 @@ func (h *LDPHandler) writeOptions(w http.ResponseWriter, path, agent string) {
 }
 
 func (h *LDPHandler) handleGet(w http.ResponseWriter, r *http.Request, path, agent string, head bool) {
+	if h.Access != nil {
+		gated, allow, status, body, err := h.Access.DecideRead(r.Context(), path, agent)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if gated && !allow {
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("WWW-Authenticate", `Payment realm="openid", method="tempo"`)
+			w.WriteHeader(status)
+			_, _ = w.Write(body)
+			return
+		}
+		if gated && allow {
+			h.writeResource(w, r, path, head)
+			return
+		}
+	}
 	if !h.authorize(w, path, agent, wac.Mode{Read: true}) {
 		return
 	}
+	h.writeResource(w, r, path, head)
+}
+
+func (h *LDPHandler) writeResource(w http.ResponseWriter, r *http.Request, path string, head bool) {
 	ctx := r.Context()
 	res, err := h.Store.Get(ctx, path)
 	if err != nil {
